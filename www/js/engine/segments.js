@@ -21,6 +21,7 @@ const NOTES_PREFIX = /^\s*(?:explanations?|rationale|notes?|reason|why)\b\s*[:.\
 const LETTERS_ONLY = /^\(?[A-Ha-h]\)?(?:\s*(?:,|&|\band\b|;|\/|\+)\s*\(?[A-Ha-h]\)?)*\.?$/i;
 
 const isLetters = (t) => LETTERS_ONLY.test(String(t).trim());
+const KEYLETTER = /^\(?([A-Ha-h])\)?\s*(?:[–—]|-|[.):])\s*(\S.*)$/;
 export const lettersOf = (t) => (String(t).replace(/\band\b/gi, ',').match(/[A-Ha-h]/g) || []).map((l) => l.toUpperCase());
 
 /** "12. What is…" -> { num: '12', rest: 'What is…' } */
@@ -28,6 +29,15 @@ export function stripNum(text) { const m = NUM_RE.exec(text); return m ? { num: 
 export function stripChoice(text) { const m = CHOICE_RE.exec(text); return m ? { letter: (m[1] || m[2]).toUpperCase(), rest: text.slice(m[0].length).trim() } : { letter: null, rest: text.trim() }; }
 const stripAnswerPrefix = (t) => { const m = ANS_PREFIX.exec(t); return m ? { text: t.slice(m[0].length).trim(), explicit: true } : { text: t.trim(), explicit: false }; };
 const stripNotesPrefix = (t) => t.replace(NOTES_PREFIX, '').trim();
+
+/** "A. Alaska B. Hawaii C. Arizona" on one row -> three choices (only when the letters run A, B, C… in order). */
+export function splitInlineChoices(text) {
+  const re = /(^|\s)\(?([A-Ha-h])[.)]\s+(?=\S)/g; const marks = []; let m;
+  while ((m = re.exec(text))) marks.push({ L: m[2].toUpperCase(), at: m.index + m[1].length });
+  if (marks.length < 2 || marks[0].at !== 0) return [text];
+  for (let i = 1; i < marks.length; i++) if (marks[i].L.charCodeAt(0) !== marks[i - 1].L.charCodeAt(0) + 1) return [text];
+  return marks.map((k, i) => text.slice(k.at, i + 1 < marks.length ? marks[i + 1].at : text.length).trim());
+}
 
 /** An answer-key line "1. B  2. D  3. A" -> [{ num, text }]. A single answer, numbered or not, gives one entry. */
 export function splitKeyEntries(text) {
@@ -68,6 +78,7 @@ export function classifyLine(text, prevCat = null) {
     if (words === 0) return { cat: 'answer', strong: true };
     // "3. B" / "4. 12" / "5. True": a very short numbered line is an answer-key entry, not a question
     if (words <= 2 && !/[?]$/.test(rest) && (prevCat === 'answer' || isLetters(rest) || /^[\d.,/-]+$/.test(rest) || /^(true|false|yes|no)$/i.test(rest))) return { cat: 'answer', strong: true };
+    if (/^\s*\d{1,3}\s*[.):]\s*[A-Ha-h]\s*[–—-]\s*\S/.test(t)) return { cat: 'answer', strong: true };   // "4. D – California"
     // an answer key written on one line: "1. B 2. D 3. A"
     if ((t.match(/(?:^|\s)\d{1,3}\s*[.)](?!\d)\s*[A-Ha-h]\b/g) || []).length >= 2 && words <= 14) return { cat: 'answer', strong: true };
     return { cat: 'question', strong: true };
@@ -81,7 +92,7 @@ export function classifyLine(text, prevCat = null) {
  * @returns Map(wordId -> categoryId)
  */
 export function suggestCats(pages) {
-  const cats = new Map();
+  const cats = new Map(); let keyMode = false;   // true once an "Answer Key" heading was seen: later pages of numbered short lines are still the key
   for (const page of pages) {
     // pass 1: what each line is by how it starts
     const cls = page.lines.map((line) => ({ line, text: line.words.map((w) => w.text).join(' ') }));
@@ -92,8 +103,10 @@ export function suggestCats(pages) {
     const shortOnes = nums.filter((c) => c.text.replace(NUM_RE, '').trim().split(/\s+/).length <= 3 && !/[?]\s*$/.test(c.text));
     const headAt = cls.findIndex((c) => /^\s*(?:answers?(?:\s+key)?|key|solutions?)\s*:?\s*$/i.test(c.text));
     const hasChoices = cls.some((c) => c.cat === 'choice'), hasQ = cls.some((c) => /[?]\s*$/.test(c.text));
-    if (headAt >= 0) for (const c of nums) { if (cls.indexOf(c) > headAt) c.cat = 'answer'; }        // everything numbered below an "Answers" heading
+    if (headAt >= 0) { for (const c of nums) { if (cls.indexOf(c) > headAt) c.cat = 'answer'; } keyMode = true; }        // everything numbered below an "Answers" heading
+    else if (keyMode && !hasChoices && !hasQ) for (const c of nums) c.cat = 'answer';                                       // the key carries on over the page
     else if (nums.length && !hasChoices && !hasQ && shortOnes.length >= 1 && (shortOnes.length === nums.length || (shortOnes.length >= 2 && shortOnes.length / nums.length >= 0.5))) for (const c of nums) c.cat = 'answer';
+    if (hasChoices || hasQ) { if (headAt < 0) keyMode = false; }
     // pass 2: the lines that continue a sorted line (a wrapped question, a long choice)
     let prev = null, prevBottom = 0, run = 0;
     for (const c of cls) {
@@ -199,6 +212,8 @@ function applyKeyText(item, text) {
     if (isLetters(t)) { const miss = markLetters(item, lettersOf(t)); if (miss.length) item.flags.push(`The answer names choice ${miss.join(', ')}, which was not found.`); return; }
     const { letter, rest } = stripChoice(t);
     if (letter) { const c = item.choices.find((x) => x.letter === letter); if (c) { c.correct = true; return; } }
+    const km = KEYLETTER.exec(t);   // "B – Sacramento": the letter says which choice; the words only confirm it
+    if (km) { const c = item.choices.find((x) => x.letter === km[1].toUpperCase()); if (c) { c.correct = true; return; } const byText = item.choices.find((x) => normalize(x.text) === normalize(km[2])); if (byText) { byText.correct = true; return; } }
     const hit = item.choices.find((c) => normalize(c.text) === normalize(rest || t)); if (hit) { hit.correct = true; return; }
     item.flags.push('The answer could not be matched to a choice.'); item.answerParts.push(t); return;
   }
@@ -225,8 +240,11 @@ export function buildItems(segs, { overrides = {}, frozen = new Map(), deleted =
       live.push(cur); target = { kind: 'item', ref: cur };
     } else if (s.cat === 'choice') {
       if (!cur) { orphans.push(s); return; }
-      const { letter, rest } = stripChoice(s.text);
-      cur.choices.push({ id: `c:${s.firstWordId}${s.id.includes('#') ? s.id.slice(s.id.indexOf('#')) : ''}`, letter, text: rest, correct: false }); cur.wordIds.push(...s.wordIds); target = { kind: 'item', ref: cur };
+      splitInlineChoices(s.text).forEach((part, pi) => {
+        const { letter, rest } = stripChoice(part);
+        cur.choices.push({ id: `c:${s.firstWordId}${s.id.includes('#') ? s.id.slice(s.id.indexOf('#')) : ''}${pi ? `~${pi}` : ''}`, letter, text: rest, correct: false });
+      });
+      cur.wordIds.push(...s.wordIds); target = { kind: 'item', ref: cur };
     } else if (s.cat === 'notes') {
       const t = stripNotesPrefix(s.text);
       if (target) target.ref.notes.push(t); else orphans.push(s);
