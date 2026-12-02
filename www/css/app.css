@@ -174,3 +174,5 @@ label.lbl { display: block; font-size: calc(13px * var(--ts)); font-weight: 650;
 .footer-bar { flex: none; padding: 10px 14px calc(12px + var(--safe-b)); background: var(--bg); display: flex; gap: 10px; border-top: 1px solid color-mix(in srgb, var(--outline) 30%, transparent); }
 .src { display: flex; align-items: center; gap: 12px; padding: 10px 6px 10px 14px; margin-bottom: 8px; background: var(--surface); border-radius: 14px; border: 1px solid color-mix(in srgb, var(--outline) 25%, transparent); } .src .grow { flex: 1; min-width: 0; }
 .swatches .swatch { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 14px; margin: 6px 0; border-radius: 14px; border: 2.5px solid transparent; text-align: left; font-weight: 700; } .swatch.sel { border-color: var(--on-bg); } .swatch .dots { display: flex; gap: 4px; } .swatch .dots i { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(0,0,0,.2); }
+
+.chipbar.wrap { flex-wrap: wrap; overflow: visible; align-items: center; }
