@@ -207,7 +207,16 @@ export function buildSegments(pages, cats) {
 // ---------------------------------------------------------------------------------------------------- items
 const hasAnswer = (it) => (it.choices.length ? it.choices.some((c) => c.correct) : it.answerParts.length > 0);
 
+/** Choices read across two columns arrive as a, c, b, d; a misread letter ("G." for "C.") is put right when exactly the missing letter is free. Sorts in place. */
+function tidyChoices(item) {
+  const cs = item.choices; if (cs.length < 2 || cs.length > 8 || cs.some((c) => !c.letter)) return;
+  const exp = 'ABCDEFGH'.slice(0, cs.length).split(''); const have = new Set(cs.map((c) => c.letter)); if (have.size !== cs.length) return;
+  const missing = exp.filter((l) => !have.has(l)), bad = cs.filter((c) => !exp.includes(c.letter));
+  if (bad.length && bad.length === missing.length) bad.forEach((c, i) => { c.letter = missing[i]; });
+  cs.sort((a, b) => a.letter.localeCompare(b.letter));
+}
 function markLetters(item, letters) {
+  tidyChoices(item);
   let missing = [];
   for (const L of letters) { const c = item.choices.find((x) => x.letter === L); if (c) c.correct = true; else missing.push(L); }
   return missing;
@@ -284,6 +293,7 @@ export function buildItems(segs, { overrides = {}, frozen = new Map(), deleted =
     }
   });
 
+  for (const it of live) tidyChoices(it);
   // frozen items are used as they are; their keys are spent
   const used = new Set();
   const finalFrozen = new Map();

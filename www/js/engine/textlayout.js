@@ -74,19 +74,31 @@ export function normalizeRead(read, { sourceId = 'src', pageId = newId() } = {})
   }
   if (!all.length) return { id: pageId, kind: 'image', sourceId, width: W, height: H, lines: [] };
   const hs = all.map((w) => w.h).sort((a, b) => a - b); const med = hs[Math.floor(hs.length / 2)] || 10;
-  all.sort((a, b) => a.y + a.h / 2 - (b.y + b.h / 2));
+  // A tilted photo makes the words along one printed line drift up or down. The tilt is measured from the reader's own long lines (slope of word
+  // centres) and removed from the vertical position used for grouping rows (the boxes shown on screen are not changed).
+  const slopes = [];
+  for (const l of read.lines || []) {
+    const ws = (l.words || []).filter((w) => w && w.box); if (ws.length < 4) continue;
+    const xs = ws.map((w) => (w.box.x + w.box.w / 2) * W), ys = ws.map((w) => (w.box.y + w.box.h / 2) * H);
+    const mx = xs.reduce((a, b) => a + b) / xs.length, my = ys.reduce((a, b) => a + b) / ys.length; let sxx = 0, sxy = 0;
+    for (let i = 0; i < xs.length; i++) { sxx += (xs[i] - mx) ** 2; sxy += (xs[i] - mx) * (ys[i] - my); }
+    if (sxx > (med * 8) ** 2) slopes.push(sxy / sxx);
+  }
+  slopes.sort((a, b) => a - b); let tilt = slopes.length >= 3 ? slopes[Math.floor(slopes.length / 2)] : 0; if (Math.abs(tilt) < 0.004 || Math.abs(tilt) > 0.25) tilt = 0;
+  for (const w of all) w.cy = w.y + w.h / 2 - tilt * (w.x + w.w / 2 - W / 2);
+  all.sort((a, b) => a.cy - b.cy);
   const rows = [];
   for (const w of all) {
-    const cy = w.y + w.h / 2; const r = rows[rows.length - 1];
-    if (r && Math.abs(cy - r.cy) <= Math.max(med, r.h) * 0.5) { r.words.push(w); r.cy = (r.cy * (r.words.length - 1) + cy) / r.words.length; r.h = Math.max(r.h, w.h); } else rows.push({ words: [w], cy, h: w.h });
+    const r = rows[rows.length - 1];
+    if (r && Math.abs(w.cy - r.cy) <= med * 0.6) { r.words.push(w); r.cy = (r.cy * (r.words.length - 1) + w.cy) / r.words.length; } else rows.push({ words: [w], cy: w.cy });
   }
   const lines = []; let li = 0;
   for (const r of rows) {
     r.words.sort((a, b) => a.x - b.x);
     const groups = []; let g = [];
     for (const w of r.words) { const prev = g[g.length - 1]; const gap = prev ? w.x - (prev.x + prev.w) : 0;
-      // a wide gap is a column break; a smaller one still splits a table row when the next cell starts with a number ("1. 3x4=   2. 6x2=")
-      if (prev && (gap > med * 4.5 || (gap > med * 1.6 && /^\(?\d{1,3}[.):]/.test(w.text)))) { groups.push(g); g = []; } g.push(w); }
+      // a wide gap is a column break; a smaller one still splits a table row when the next cell starts with a list marker, a number or a choice letter ("1. 3x4=   2. 6x2=", "a. cactus   c. sand")
+      if (prev && (gap > med * 4.5 || (gap > med * 1.6 && /^\(?(?:\d{1,3}|[A-Ha-h])[.):]/.test(w.text)))) { groups.push(g); g = []; } g.push(w); }
     if (g.length) groups.push(g);
     for (let grp of groups) {
       const lid = `${pageId}.${li++}`;
@@ -96,6 +108,5 @@ export function normalizeRead(read, { sourceId = 'src', pageId = newId() } = {})
       lines.push({ id: lid, text: words.map((w) => w.text).join(' '), box: { x: x0 / W, y: y0 / H, w: (x1 - x0) / W, h: (y1 - y0) / H }, words });
     }
   }
-  lines.sort((a, b) => (Math.abs(a.box.y - b.box.y) < (med / H) * 0.5 ? a.box.x - b.box.x : a.box.y - b.box.y));
   return { id: pageId, kind: 'image', sourceId, width: W, height: H, lines };
 }
