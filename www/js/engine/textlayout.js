@@ -84,7 +84,9 @@ export function normalizeRead(read, { sourceId = 'src', pageId = newId() } = {})
   for (const r of rows) {
     r.words.sort((a, b) => a.x - b.x);
     const groups = []; let g = [];
-    for (const w of r.words) { const prev = g[g.length - 1]; if (prev && w.x - (prev.x + prev.w) > med * 4.5) { groups.push(g); g = []; } g.push(w); }
+    for (const w of r.words) { const prev = g[g.length - 1]; const gap = prev ? w.x - (prev.x + prev.w) : 0;
+      // a wide gap is a column break; a smaller one still splits a table row when the next cell starts with a number ("1. 3x4=   2. 6x2=")
+      if (prev && (gap > med * 4.5 || (gap > med * 1.6 && /^\(?\d{1,3}[.):]/.test(w.text)))) { groups.push(g); g = []; } g.push(w); }
     if (g.length) groups.push(g);
     for (let grp of groups) {
       const lid = `${pageId}.${li++}`;

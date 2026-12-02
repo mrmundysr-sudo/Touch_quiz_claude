@@ -200,7 +200,7 @@ export function workupScreen(params, ctx, nav) {
   scrollEl.addEventListener('pointercancel', (e) => { if (drag && e.pointerId === drag.id) abortDrag(); });
 
   // ------------------------------------------------------------------ text view
-  const kindLabel = (it) => ({ inline: 'Answer found with the question', number: 'Matched by number', order: 'Matched by order', manual: 'Matched by you' }[it.how] || (it.manual ? 'Typed by you' : 'No answer yet'));
+  const kindLabel = (it) => ({ inline: 'Answer found with the question', number: 'Matched by number', content: 'Matched by what it says', order: 'Matched by order', manual: 'Matched by you' }[it.how] || (it.manual ? 'Typed by you' : 'No answer yet'));
   function patch(it, p) {
     if (frozen.has(it.id)) frozen.set(it.id, { ...frozen.get(it.id), ...p, edited: true });
     else if (it.manual) { const m = manual.find((x) => x.id === it.id); if (m) Object.assign(m, p); }

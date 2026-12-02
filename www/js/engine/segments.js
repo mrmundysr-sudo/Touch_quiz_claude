@@ -14,10 +14,12 @@
 import { clean, normalize, problemsOf } from './model.js';
 
 // ---------------------------------------------------------------------------------------------------- patterns
-export const NUM_RE = /^\s*(?:(?:q(?:uestion)?|problem|prob|no)\.?\s*#?\s*)?\(?(\d{1,3})\s*(?:[.):\]](?!\d)|-(?=\s))\s*/i;
+export const NUM_RE = /^\s*(?:(?:q(?:uestion)?|problem|prob|no)\.?\s*#?\s*)?\(?(\d{1,3})\s*(?:[.):\]](?!\d)|-(?=\s)|\.(?=\d+\s*[x×*]\s*\d+\s*=))\s*/i;   // the last form reads \"1.3 x4=12\" (a dropped space) as number 1, then \"3 x4=12\"
 export const CHOICE_RE = /^\s*(?:\(([A-Ha-h])\)|([A-Ha-h])\s*[.):\]])\s*/;
 const ANS_PREFIX = /^\s*(?:correct\s+)?(?:answers?(?:\s+key)?|ans|key|solutions?|sol)\b\s*[:.\-–—)]?\s*/i;
 const NOTES_PREFIX = /^\s*(?:explanations?|rationale|notes?|reason|why)\b\s*[:.\-–—]?\s*/i;
+/** Worksheet prompts and blanks ("Equation & Answer: ____", "Name: ___"): never part of a question or an answer. */
+const FILLER = /^\s*(?:(?:equation\s*(?:&|and)?\s*answer|show your work|work|name|date|score|answer|ans)\s*:?\s*[_\s.\-–—]*|[_\s.\-–—]+)$/i;
 const LETTERS_ONLY = /^\(?[A-Ha-h]\)?(?:\s*(?:,|&|\band\b|;|\/|\+)\s*\(?[A-Ha-h]\)?)*\.?$/i;
 
 const isLetters = (t) => LETTERS_ONLY.test(String(t).trim());
@@ -44,7 +46,7 @@ export function splitInlineChoices(text) {
 
 /** An answer-key line "1. B  2. D  3. A" -> [{ num, text }]. A single answer, numbered or not, gives one entry. */
 export function splitKeyEntries(text) {
-  const re = /(^|\s)(\d{1,3})\s*(?:[.):\]](?!\d)|-(?=[A-Ha-h]\b))\s*/g;
+  const re = /(^|\s)(\d{1,3})\s*(?:[.):\]](?!\d)|-(?=[A-Ha-h]\b)|\.(?=\d+\s*[x×*]\s*\d+\s*=))\s*/g;
   const marks = []; let m;
   while ((m = re.exec(text))) marks.push({ num: m[2], at: m.index + m[1].length, end: m.index + m[0].length });
   if (!marks.length) return [{ num: null, text: text.trim() }];
@@ -71,6 +73,7 @@ const lineH = (line) => Math.max(1e-6, line.box.h);
 export function classifyLine(text, prevCat = null) {
   const t = text.trim();
   if (!t) return { cat: null, strong: false };
+  if (FILLER.test(t)) return { cat: null, strong: false };
   if (NOTES_PREFIX.test(t) && /^(?:explanations?|rationale|notes?)\b/i.test(t)) return { cat: 'notes', strong: true };
   if (ANS_PREFIX.test(t) && /^(?:correct\s+answers?|answers?|ans|solutions?|key)\b/i.test(t)) return t.replace(ANS_PREFIX, '').trim() ? { cat: 'answer', strong: true } : { cat: null, strong: false };   // a bare "Answer key" is a heading
   if (CHOICE_RE.test(t)) { const { rest } = stripChoice(t); if (rest.length > 0) return { cat: prevCat === 'answer' && !/^\s*\(?[A-Ha-h]\)?\s*[.):]/.test(t) ? 'answer' : 'choice', strong: true }; }
@@ -115,7 +118,7 @@ export function suggestCats(pages) {
     for (const c of cls) {
       let cat = c.cat;
       if (cat) run = 0;
-      else if (prev && run < 3 && c.line.box.y - prevBottom < lineH(c.line) * 1.1 && c.text.length > 0 && !/^[A-Z0-9 .:-]{4,}$/.test(c.text)) { cat = prev.cat; run++; }
+      else if (prev && run < 3 && !FILLER.test(c.text) && c.line.box.y - prevBottom < lineH(c.line) * 1.1 && c.text.length > 0 && !/^[A-Z0-9 .:-]{4,}$/.test(c.text)) { cat = prev.cat; run++; }
       else run = 0;
       if (cat) for (const w of c.line.words) cats.set(w.id, cat);
       prev = cat ? { cat } : null; prevBottom = c.line.box.y + c.line.box.h;
@@ -220,7 +223,9 @@ function applyKeyText(item, text) {
     const hit = item.choices.find((c) => normalize(c.text) === normalize(rest || t)); if (hit) { hit.correct = true; return; }
     item.flags.push('The answer could not be matched to a choice.'); item.answerParts.push(t); return;
   }
-  item.answerParts.push(t);
+  // a fill-in equation ("4 x 9 =") whose key restates it ("4 x 9 = 36"): the answer is what comes after the last "="
+  const eq = /=\s*$/.test(item.text.trim()) && t.includes('=') ? t.slice(t.lastIndexOf('=') + 1).trim() : '';
+  item.answerParts.push(eq || t);
 }
 
 /**
@@ -239,7 +244,7 @@ export function buildItems(segs, { overrides = {}, frozen = new Map(), deleted =
     const pos = order++;
     if (s.cat === 'question') {
       const { num, rest } = stripNum(s.text);
-      cur = { id: `q:${s.firstWordId}`, num, text: rest, choices: [], answerParts: [], notes: [], flags: [], sourceId: s.sourceId, pageId: s.pageId, firstWordId: s.firstWordId, wordIds: [...s.wordIds], pos, how: null, keyId: null };
+      cur = { id: `q:${s.firstWordId}`, num, text: rest.replace(/\s*_{2,}\s*$/, ''), choices: [], answerParts: [], notes: [], flags: [], sourceId: s.sourceId, pageId: s.pageId, firstWordId: s.firstWordId, wordIds: [...s.wordIds], pos, how: null, keyId: null };
       live.push(cur); target = { kind: 'item', ref: cur };
     } else if (s.cat === 'choice') {
       if (!cur) { orphans.push(s); return; }
@@ -300,6 +305,13 @@ export function buildItems(segs, { overrides = {}, frozen = new Map(), deleted =
   const byNum = (list) => { const m = new Map(); for (const x of list) if (x.num != null) { if (!m.has(x.num)) m.set(x.num, []); m.get(x.num).push(x); } return m; };
   const qn = byNum(free.filter(needs)), kn = byNum(unusedKeys());
   for (const [num, qs] of qn) { const ks = kn.get(num) || []; qs.forEach((it, i) => { const k = ks[i]; if (k) { used.add(k.id); applyKeyText(it, k.text); it.notes.push(...k.notes); it.keyId = k.id; it.how = 'number'; } }); }
+  // 2b. by content: an answer key that restates the problem ("7 x 8 = 56" for "7 x 8 =") matches even when its number could not be read
+  const squash = (x) => String(x).toLowerCase().replace(/[^a-z0-9=+×*÷/-]/g, '').replace(/×|\*/g, 'x');
+  for (const it of free.filter(needs)) {
+    const qn = squash(it.text); if (qn.length < 4 || !/[=]/.test(qn)) continue;
+    const k = unusedKeys().find((kk) => squash(kk.text).includes(qn) || squash(`${kk.num || ''}${kk.text}`).includes(qn));
+    if (k) { used.add(k.id); applyKeyText(it, k.text); it.notes.push(...k.notes); it.keyId = k.id; it.how = 'content'; }
+  }
   // 3. in order, only when the leftovers agree in number
   const left = free.filter(needs), lk = unusedKeys();
   if (left.length && left.length === lk.length) left.forEach((it, i) => { const k = lk[i]; used.add(k.id); applyKeyText(it, k.text); it.notes.push(...k.notes); it.keyId = k.id; it.how = 'order'; });
