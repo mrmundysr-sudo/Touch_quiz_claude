@@ -1,0 +1,26 @@
+{
+  "name": "touch-quiz",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Touch Quiz: local-first study banks (flashcards and quizzes) from your own material. One web app shell wrapped by Capacitor for Android and iPhone.",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "serve": "node tools/serve.mjs",
+    "e2e": "node tools/e2e.cjs",
+    "icons": "python3 tools/make_icons.py",
+    "android:build": "python3 tools/build_android.py"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/app": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/filesystem": "^7.0.0",
+    "@capacitor/haptics": "^7.0.0",
+    "@capacitor/ios": "^7.0.0",
+    "@capacitor/share": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0"
+  }
+}

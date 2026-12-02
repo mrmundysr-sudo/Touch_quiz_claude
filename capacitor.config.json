@@ -1,0 +1,9 @@
+{
+  "appId": "com.mundymorning.touchquiz",
+  "appName": "Touch Quiz",
+  "webDir": "www",
+  "backgroundColor": "#F4F1EA",
+  "ios": { "contentInset": "never", "backgroundColor": "#F4F1EA", "allowsLinkPreview": false },
+  "android": { "backgroundColor": "#F4F1EA", "allowMixedContent": false },
+  "plugins": { "CapacitorHttp": { "enabled": true } }
+}
