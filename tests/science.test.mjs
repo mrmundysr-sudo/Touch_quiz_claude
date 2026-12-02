@@ -31,3 +31,10 @@ test('tilted two-column page: rows stay apart, choices come out a-b-c-d, a misre
     assert.deepEqual(it.choices.map((c) => c.letter), ['A', 'B', 'C', 'D']);
   });
 });
+
+test('a choice marker misread as "d," still starts its own choice', () => {
+  const L = [line('3. What do plants make through photosynthesis?', 80, 120), line('b. carbon dioxide', 140, 170), line('d, water', 520, 170)];
+  const page = normalizeRead({ width: W, height: H, lines: L.map((l) => ({ ...l })) }, { sourceId: 's', pageId: 'p' });
+  const { items } = workup([page], suggestCats([page]));
+  assert.deepEqual(items[0].choices.map((c) => [c.letter, c.text]), [['B', 'carbon dioxide'], ['D', 'water']]);
+});

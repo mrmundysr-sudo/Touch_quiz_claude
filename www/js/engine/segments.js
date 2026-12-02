@@ -208,11 +208,12 @@ export function buildSegments(pages, cats) {
 const hasAnswer = (it) => (it.choices.length ? it.choices.some((c) => c.correct) : it.answerParts.length > 0);
 
 /** Choices read across two columns arrive as a, c, b, d; a misread letter ("G." for "C.") is put right when exactly the missing letter is free. Sorts in place. */
+const LETTER_CONFUSION = { G: 'C', E: 'B' };   // letters a reader mistakes for another ("G." for "C.")
 function tidyChoices(item) {
   const cs = item.choices; if (cs.length < 2 || cs.length > 8 || cs.some((c) => !c.letter)) return;
   const exp = 'ABCDEFGH'.slice(0, cs.length).split(''); const have = new Set(cs.map((c) => c.letter)); if (have.size !== cs.length) return;
-  const missing = exp.filter((l) => !have.has(l)), bad = cs.filter((c) => !exp.includes(c.letter));
-  if (bad.length && bad.length === missing.length) bad.forEach((c, i) => { c.letter = missing[i]; });
+  const missing = exp.filter((l) => !have.has(l));
+  for (const c of cs) { const fix = LETTER_CONFUSION[c.letter]; if (!exp.includes(c.letter) && fix && missing.includes(fix)) { missing.splice(missing.indexOf(fix), 1); c.letter = fix; } }   // only known look-alikes: a short list (a, c, d) is NOT renumbered
   cs.sort((a, b) => a.letter.localeCompare(b.letter));
 }
 function markLetters(item, letters) {
