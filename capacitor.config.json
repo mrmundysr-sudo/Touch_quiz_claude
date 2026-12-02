@@ -4,6 +4,6 @@
   "webDir": "www",
   "backgroundColor": "#F4F1EA",
   "ios": { "contentInset": "never", "backgroundColor": "#F4F1EA", "allowsLinkPreview": false },
-  "android": { "backgroundColor": "#F4F1EA", "allowMixedContent": false },
+  "android": { "backgroundColor": "#F4F1EA", "allowMixedContent": false, "adjustMarginsForEdgeToEdge": "force" },
   "plugins": { "CapacitorHttp": { "enabled": true } }
 }

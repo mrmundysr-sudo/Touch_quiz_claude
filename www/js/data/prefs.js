@@ -17,6 +17,8 @@ export class Prefs {
   set haptics(v) { this._set('haptics', v); }
   get welcomed() { return this._get('welcomed', 'false') === 'true'; }
   set welcomed(v) { this._set('welcomed', v); }
+  get cameraExplained() { return this._get('cam', 'false') === 'true'; }
+  set cameraExplained(v) { this._set('cam', v); }
   json(k, d) { try { return JSON.parse(this._get(k, 'null')) ?? d; } catch { return d; } }
   setJson(k, v) { this._set(k, JSON.stringify(v)); }
   get quizSettings() { return this.json('quiz', null); }

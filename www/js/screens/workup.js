@@ -218,14 +218,14 @@ export function workupScreen(params, ctx, nav) {
     updateChrome();
   }
   function itemCard(it, n) {
-    const locked = it.locked; const field = (cat, val, on, rows = 2, testid) => { const t = h('textarea', { class: 'field', rows, 'aria-label': catOf(cat).label, 'data-testid': testid }); t.value = val; t.oninput = () => on(t.value); t.onblur = () => { recompute(); drawText(); }; t.style.minHeight = '48px'; return t; };
+    const locked = it.locked; const field = (cat, val, on, rows = 2, testid) => { const t = h('textarea', { class: 'field', rows, 'aria-label': catOf(cat).label, 'data-testid': testid }); t.value = val; t.oninput = () => on(t.value); t.onblur = () => softRefresh(); t.style.minHeight = '48px'; return t; };
     const body = [];
     body.push(h('div', { class: 'tag', 'data-cat': 'question' }, h('i'), 'Question'), field('question', it.text, (v) => patch(it, { text: v }), 2, 'it-text'));
     if (it.choices.length) {
       body.push(h('div', { class: 'tag', 'data-cat': 'choice' }, h('i'), 'Choices · tick the correct ones'));
       it.choices.forEach((c, ci) => body.push(h('div', { class: 'crow' },
         h('button', { type: 'button', class: `tick${c.correct ? ' on' : ''}`, role: 'checkbox', 'aria-checked': String(c.correct), 'aria-label': `Choice ${c.letter || ci + 1} is correct`, 'data-testid': 'it-tick', onclick: () => { patch(it, { choices: it.choices.map((x, xi) => ({ ...x, correct: xi === ci ? !x.correct : x.correct })) }); recompute(); drawText(); } }, icon('check', 22)),
-        h('input', { class: 'field', value: (c.letter ? c.letter + '. ' : '') + c.text, 'aria-label': `Choice ${ci + 1}`, 'data-testid': 'it-choice', oninput: (e) => { const v = e.target.value.replace(/^\s*\(?[A-Ha-h]\)?[.):]\s+/, ''); patch(it, { choices: it.choices.map((x, xi) => (xi === ci ? { ...x, text: v } : x)) }); }, onblur: () => { recompute(); drawText(); } }),
+        h('input', { class: 'field', value: (c.letter ? c.letter + '. ' : '') + c.text, 'aria-label': `Choice ${ci + 1}`, 'data-testid': 'it-choice', oninput: (e) => { const v = e.target.value.replace(/^\s*\(?[A-Ha-h]\)?[.):]\s+/, ''); patch(it, { choices: it.choices.map((x, xi) => (xi === ci ? { ...x, text: v } : x)) }); }, onblur: () => softRefresh() }),
         iconBtn('Remove choice', 'close', () => { patch(it, { choices: it.choices.filter((_, xi) => xi !== ci) }); recompute(); drawText(); }))));
       body.push(h('div', { class: 'row' }, h('button', { type: 'button', class: 'small-btn', onclick: () => { patch(it, { choices: [...it.choices, { id: newId(), letter: null, text: '', correct: false }] }); recompute(); drawText(); } }, icon('plus', 16), 'Add choice'), h('button', { type: 'button', class: 'small-btn', onclick: () => { patch(it, { choices: [], answer: it.choices.filter((c) => c.correct).map((c) => c.text).join('; ') }); recompute(); drawText(); } }, 'Make open-ended')));
     } else {
@@ -237,8 +237,14 @@ export function workupScreen(params, ctx, nav) {
       it.keyId || (!it.choices.length && !it.answer) || it.how ? h('button', { type: 'button', class: 'small-btn', 'data-testid': 'it-change', disabled: locked && !!it.keyId, onclick: () => changePair(it) }, locked ? 'Unlock to change' : 'Change match') : null);
     return h('div', { class: `it${locked ? ' locked' : ''}${it.problems.length ? ' problem' : ''}`, 'data-testid': 'wk-item', 'data-id': it.id },
       h('div', { class: 'it-head' }, h('span', { class: 'it-num' }, it.num ? `#${it.num}` : `Q${n + 1}`), h('span', { class: 'sp' }), !it.manual && it.firstWordId ? iconBtn('Show in the source', 'eye', () => jump(it.firstWordId)) : null,
-        iconBtn(locked ? 'Unlock this pairing' : 'Lock this pairing', locked ? 'lock' : 'unlock', () => toggleLock(it), `lock-btn${locked ? ' on' : ''}`), iconBtn('Delete this question', 'trash', () => removeItem(it))), ...body, pairing);
+        lockItemBtn(it, locked), iconBtn('Delete this question', 'trash', () => removeItem(it))), ...body, pairing);
   }
+  /** After typing: recompute and update the status lines in place, without rebuilding the cards (that would steal the focus from the next field). */
+  function softRefresh() {
+    recompute(); updateChrome();
+    for (const it of items) { const card = textEl.querySelector(`[data-id="${CSS.escape(it.id)}"]`); if (!card) continue; card.classList.toggle('problem', it.problems.length > 0); const st = card.querySelector('[data-testid=it-status]'); if (st) st.textContent = it.problems.length ? it.problems[0] : kindLabel(it); const pr = st && st.parentElement; if (pr) pr.classList.toggle('warn', it.problems.length > 0); }
+  }
+  function lockItemBtn(it, locked) { const b = iconBtn(locked ? 'Unlock this pairing' : 'Lock this pairing', locked ? 'lock' : 'unlock', () => toggleLock(it), locked ? 'on' : ''); b.dataset.testid = 'lock-btn'; b.setAttribute('aria-pressed', String(locked)); return b; }
   function toggleLock(it) {
     if (frozen.has(it.id)) frozen.delete(it.id); else { if (it.problems.length) { say('Fix what needs attention before locking.'); return; } frozen.set(it.id, { ...it, locked: true }); edits.delete(it.id); }
     recompute(); drawText();
@@ -280,7 +286,7 @@ export function workupScreen(params, ctx, nav) {
     sourceBox.style.display = v === 'source' ? 'contents' : 'none'; textEl.style.display = v === 'text' ? '' : 'none'; boxBtn.style.visibility = v === 'source' ? '' : 'hidden'; if (v === 'text') { if (boxMode) setBox(false); hidePicker(); drawText(); } else if (!layout || !wordEls.size) { measure(); renderDoc(); }
   }
   function leave() { const out = () => { Src.purge(imp.sources); ctx.imp = null; trimStack(); }; (actions.length || frozen.size || edits.size || manual.length) ? confirmDialog('Leave without adding?', 'Your selection and edits will be lost. Nothing has been added to any project.', 'Leave', out, true) : (nav.back()); }
-  const trimStack = () => { while (nav.depth > 1 && ['workup', 'importhub'].includes(nav.current.name)) nav.stack.pop(); nav.refresh(); };
+  const trimStack = () => { while (nav.depth > 1 && ['workup', 'importhub', 'newproject', 'copypicker'].includes(nav.current.name)) nav.stack.pop(); nav.refresh(); };
   async function accept() {
     const good = items.filter((i) => !i.problems.length); if (!good.length) return;
     let list = good; let dupNote = '';
@@ -293,7 +299,7 @@ export function workupScreen(params, ctx, nav) {
       if (isNew) { const p = await ctx.store.createProject(clean(imp.title, 120) || 'Untitled project', imp.parentId, [...extra, ...qs]); id = p.id; }
       else { proj.questions.push(...extra, ...qs); ctx.store.touch(proj); id = proj.id; }
       await Src.purge(imp.sources); ctx.imp = null;
-      while (nav.depth > 1 && ['workup', 'importhub', 'copypicker'].includes(nav.current.name)) nav.stack.pop();
+      while (nav.depth > 1 && ['workup', 'importhub', 'newproject', 'copypicker'].includes(nav.current.name)) nav.stack.pop();
       if (isNew) nav.go('project', { id }); else nav.refresh();
       say(`Added ${plural(qs.length, 'question')}. The imported pictures and files were deleted from the app.`, { ms: 5000 });
     };

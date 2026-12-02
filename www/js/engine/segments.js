@@ -90,9 +90,10 @@ export function suggestCats(pages) {
     // an answer-key page: a heading such as "Answer Key", or numbered lines that are mostly very short ("1. B", "2. Rome") with no choices or questions marks
     const nums = cls.filter((c) => (c.cat === 'question' || c.cat === 'answer') && NUM_RE.test(c.text));
     const shortOnes = nums.filter((c) => c.text.replace(NUM_RE, '').trim().split(/\s+/).length <= 3 && !/[?]\s*$/.test(c.text));
-    const heading = cls.some((c) => /^\s*(?:answers?(?:\s+key)?|key|solutions?)\s*:?\s*$/i.test(c.text));
+    const headAt = cls.findIndex((c) => /^\s*(?:answers?(?:\s+key)?|key|solutions?)\s*:?\s*$/i.test(c.text));
     const hasChoices = cls.some((c) => c.cat === 'choice'), hasQ = cls.some((c) => /[?]\s*$/.test(c.text));
-    if (nums.length && (heading || (!hasChoices && !hasQ && shortOnes.length >= 1 && (shortOnes.length === nums.length || (shortOnes.length >= 2 && shortOnes.length / nums.length >= 0.5))))) for (const c of nums) c.cat = 'answer';
+    if (headAt >= 0) for (const c of nums) { if (cls.indexOf(c) > headAt) c.cat = 'answer'; }        // everything numbered below an "Answers" heading
+    else if (nums.length && !hasChoices && !hasQ && shortOnes.length >= 1 && (shortOnes.length === nums.length || (shortOnes.length >= 2 && shortOnes.length / nums.length >= 0.5))) for (const c of nums) c.cat = 'answer';
     // pass 2: the lines that continue a sorted line (a wrapped question, a long choice)
     let prev = null, prevBottom = 0, run = 0;
     for (const c of cls) {
@@ -234,7 +235,7 @@ export function buildItems(segs, { overrides = {}, frozen = new Map(), deleted =
       entries.forEach((e, ei) => {
         const { text: body, explicit } = stripAnswerPrefix(e.text);
         if (!body) return;   // a heading such as "Answer key"
-        const inline = cur && s.sourceId === cur.sourceId && entries.length === 1 && (e.num == null || (s.pageId === cur.pageId && (cur.num == null || e.num === cur.num)));
+        const inline = cur && s.sourceId === cur.sourceId && entries.length === 1 && !(e.num != null && target && target.kind === 'key') && (e.num == null || (s.pageId === cur.pageId && (cur.num == null || e.num === cur.num)));
         if (!inline) {
           const k = { id: `k:${s.firstWordId}${entries.length > 1 ? `#${ei}` : ''}`, num: e.num, text: body, notes: [], sourceId: s.sourceId, pageId: s.pageId, firstWordId: s.firstWordId, wordIds: s.wordIds, pos };
           keys.push(k); target = { kind: 'key', ref: k }; return;

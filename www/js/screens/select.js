@@ -17,7 +17,7 @@ export function sortQuestions(qs, how) {
 export function selectScreen(params, ctx, nav) {
   const { store } = ctx; const p = store.project(params.id); let sort = 'bank'; let boxMode = false; let drag = null;
   const list = h('div', { 'data-testid': 'sel-list' }); const count = h('div', { class: 'bar-sub', 'data-testid': 'sel-count' });
-  const sortSel = h('select', { class: 'field', 'aria-label': 'Sort questions', 'data-testid': 'sel-sort', style: 'flex:1', onchange: () => { sort = sortSel.value; draw(); } }, SORTS.map(([v, l]) => h('option', { value: v }, l)));
+  const sortSel = h('select', { class: 'field', 'aria-label': 'Sort questions', 'data-testid': 'sel-sort', style: 'flex:1;min-width:140px', onchange: () => { sort = sortSel.value; draw(); } }, SORTS.map(([v, l]) => h('option', { value: v }, l)));
   const boxBtn = iconBtn('Box tool: draw a box over questions to include or exclude them', 'box', () => setBox(!boxMode)); boxBtn.dataset.testid = 'sel-box';
   const scroll = h('div', { class: 'body sel-scroll', style: 'position:relative' }, h('div', { class: 'row', style: 'align-items:center;margin-bottom:10px' }, sortSel, h('button', { type: 'button', class: 'small-btn', 'data-testid': 'sel-all', onclick: () => setAll(true) }, 'All'), h('button', { type: 'button', class: 'small-btn', 'data-testid': 'sel-none', onclick: () => setAll(false) }, 'None'), h('button', { type: 'button', class: 'small-btn', 'data-testid': 'sel-weak', onclick: weak }, 'Weak')), list,
     h('p', { class: 'note' }, 'Lit LED = included in flashcards and quizzes. Tap an LED, swipe a row right to include or left to exclude, or use the box tool.'));

@@ -32,6 +32,10 @@ export function importhubScreen(params, ctx, nav) {
     finally { hideBusy(); draw(); }
   }
   const addPhotos = async () => { const files = await pickFile({ accept: 'image/*', multiple: true }); if (files && files.length) run((o) => Src.fromPhotos(files, o)); };
+  const addCamera = async () => {
+    if (!ctx.prefs.cameraExplained) { const go = await new Promise((res) => confirmDialog('Use the camera?', 'Touch Quiz uses the camera only to photograph a page you want to study. The photo is read on this phone and deleted from the app when you finish. Your phone will ask for permission.', 'Continue', () => res(true))); if (!go) return; ctx.prefs.cameraExplained = true; }
+    const f = await pickFile({ accept: 'image/*', capture: 'environment' }); if (f) run((o) => Src.fromPhotos([f], o));
+  };
   const addPdf = async () => { const f = await pickFile({ accept: 'application/pdf,.pdf' }); if (f) run((o) => Src.fromPdf(f, o)); };
   const addWeb = async () => { const u = await promptDialog('Import a web page', { label: 'Web address', ok: 'Fetch', placeholder: 'example.com/practice-test', note: 'The app will download this one page from the internet. Nothing from your projects is sent.' }); if (u) run(() => Src.fromWeb(u)); };
   const addText = () => sheet({ label: 'Paste or type text', tall: true, content: (close) => {
@@ -39,7 +43,7 @@ export function importhubScreen(params, ctx, nav) {
     return h('div', { class: 'sheet-col' }, h('h2', { class: 'sheet-title' }, 'Paste or type text'), h('p', { class: 'note' }, 'Paste questions and answers, or type them. Handwriting is not read by the app, so type handwritten material here.'), t,
       h('div', { class: 'row' }, bigButton('Cancel', close, { primary: false }), bigButton('Add', () => { try { imp.sources.push(Src.fromText(t.value, 'Pasted text')); close(); draw(); } catch (e) { say(e.userMessage); } }, { testid: 'paste-add' })));
   } });
-  const SOURCES = [['image', 'Photos or screenshots', 'Printed pages, textbook questions, answer keys', addPhotos, 'src-photo'], ['doc', 'PDF', 'Question sets and answer keys', addPdf, 'src-pdf'], ['globe', 'Web page', 'Needs the internet for this one step', addWeb, 'src-web'], ['text', 'Paste or type text', 'Also for handwritten material you type in', addText, 'src-text'], ['copy', 'Copy from another project', 'Independent copies of questions you pick', () => nav.go('copypicker', { resume: true }), 'src-copy']];
+  const SOURCES = [['image', 'Photos or screenshots', 'Printed pages, textbook questions, answer keys', addPhotos, 'src-photo'], ['camera', 'Take a photo', 'Photograph a printed page', addCamera, 'src-camera'], ['doc', 'PDF', 'Question sets and answer keys', addPdf, 'src-pdf'], ['globe', 'Web page', 'Needs the internet for this one step', addWeb, 'src-web'], ['text', 'Paste or type text', 'Also for handwritten material you type in', addText, 'src-text'], ['copy', 'Copy from another project', 'Independent copies of questions you pick', () => nav.go('copypicker', { resume: true }), 'src-copy']];
   function draw() {
     mount(list,
       imp.sources.length || imp.copied.length ? h('div', { class: 'h2' }, 'In this import') : null,
