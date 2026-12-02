@@ -76,3 +76,10 @@ export function toggleRow(label, detail, value, onChange, testid) {
 }
 export function emptyState(title, text, ...actions) { return h('div', { class: 'empty' }, h('div', { class: 'empty-art', 'aria-hidden': 'true' }, icon('deck', 44)), h('h2', null, title), h('p', null, text), ...actions); }
 export const fmtTime = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+/** Closes the top sheet or dialog (the Android back button and Escape use this). Returns true when something was closed. */
+export function closeTopOverlay() {
+  const top = overlay && overlay.lastElementChild; if (!top) return false;
+  if (typeof top.close === 'function') { top.close(); return true; }
+  top.remove(); return true;
+}

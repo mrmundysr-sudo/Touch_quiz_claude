@@ -1,7 +1,7 @@
 // App boot: storage, preferences, theme, routes, opened files, the Android back button.
 import { h } from './ui/dom.js';
 import { Nav } from './ui/nav.js';
-import { initOverlays, say } from './ui/widgets.js';
+import { initOverlays, say, closeTopOverlay } from './ui/widgets.js';
 import { Store, IdbBackend, MemoryBackend } from './data/store.js';
 import { Prefs, TEXT_SIZES } from './data/prefs.js';
 import { plugin, platform, quizNative, b64ToBytes } from './data/native.js';
@@ -40,7 +40,8 @@ export async function boot({ backend, storage } = {}) {
   addEventListener('pagehide', () => store.flush()); document.addEventListener('visibilitychange', () => { if (document.hidden) store.flush(); });
   // Android back button
   const app = plugin('App');
-  app?.addListener?.('backButton', () => { if (!nav.back()) app.exitApp?.(); });
+  app?.addListener?.('backButton', () => { if (closeTopOverlay()) return; if (!nav.back()) app.exitApp?.(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTopOverlay(); });
   // project files opened from Messages / Mail / Files
   const openUrl = async (url) => {
     if (!url) return; const n = quizNative();
