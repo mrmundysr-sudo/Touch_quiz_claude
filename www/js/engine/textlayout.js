@@ -98,7 +98,7 @@ export function normalizeRead(read, { sourceId = 'src', pageId = newId() } = {})
     const groups = []; let g = [];
     for (const w of r.words) { const prev = g[g.length - 1]; const gap = prev ? w.x - (prev.x + prev.w) : 0;
       // a wide gap is a column break; a smaller one still splits a table row when the next cell starts with a list marker, a number or a choice letter ("1. 3x4=   2. 6x2=", "a. cactus   c. sand")
-      if (prev && (gap > med * 4.5 || (gap > med * 1.6 && /^\(?(?:\d{1,3}|[A-Ha-h])[.):]/.test(w.text) || /^[A-Ha-h][,;]$/.test(w.text)))) { if (/^[A-Ha-h][,;]$/.test(w.text)) w.text = `${w.text[0]}.`; groups.push(g); g = []; }
+      if (prev && (gap > med * 4.5 || (gap > med * 1.6 && (/^\(?(?:\d{1,3}|[A-Ha-h])[.):]/.test(w.text) || /^[A-Ha-h][,;]$/.test(w.text))))) { if (/^[A-Ha-h][,;]$/.test(w.text)) w.text = `${w.text[0]}.`; groups.push(g); g = []; }
       g.push(w); }   // ("d," is a misread "d.")
     if (g.length) groups.push(g);
     for (let grp of groups) {

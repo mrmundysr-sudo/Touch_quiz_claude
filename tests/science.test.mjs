@@ -38,3 +38,10 @@ test('a choice marker misread as "d," still starts its own choice', () => {
   const { items } = workup([page], suggestCats([page]));
   assert.deepEqual(items[0].choices.map((c) => [c.letter, c.text]), [['B', 'carbon dioxide'], ['D', 'water']]);
 });
+
+test('a key line with several letters ("2. B, D") stays one entry', () => {
+  const q = normalizeRead({ width: W, height: H, lines: [line('2. Select all primes', 80, 120), line('A. 4', 140, 170), line('B. 5', 140, 210), line('C. 6', 140, 250), line('D. 7', 140, 290)] }, { sourceId: 's', pageId: 'q' });
+  const k = normalizeRead({ width: W, height: H, lines: [line('Answer Key', 80, 100), line('2. B, D', 80, 150)] }, { sourceId: 'k', pageId: 'k' });
+  const { items } = workup([q, k], suggestCats([q, k]));
+  assert.deepEqual(items[0].choices.filter((c) => c.correct).map((c) => c.letter), ['B', 'D']);
+});
