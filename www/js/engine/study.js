@@ -56,6 +56,7 @@ export class FlashSession {
     this.deck = (sh ? weightedOrder(questions, rng) : questions.slice()).map((q) => ({ q, repeat: 0 }));
     this.i = 0; this.seen = new Set(); this.ratings = new Map(); this.picks = new Map(); this.revealed = new Set();
     this.log = [];   // [{ id, rating, correct }]
+    this.typed = new Map();   // what the student typed for an open-ended card before revealing it
   }
   get size() { return this.deck.length; }
   get current() { return this.deck[this.i] ? this.deck[this.i].q : null; }

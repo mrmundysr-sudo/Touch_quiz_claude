@@ -60,6 +60,12 @@ const ok = (c, m) => { c ? passed++ : (failed++, console.log('  FAIL:', m)); }; 
   ok(await count('fl-answer') === 0, 'card starts face down'); await p.waitForTimeout(5600); ok(await count('fl-answer') === 1, 'per-card timer reveals the answer'); await shot('94-flash-timer');
   await p.evaluate(() => window.__app.nav.back()); await p.waitForTimeout(300);
 
+  section('flashcards: type your answer first');
+  await p.evaluate(async (id) => { const { ctx } = window.__app; const pr = ctx.store.project(id); pr.questions.forEach((q) => { q.included = !q.choices.length; }); ctx.store.touch(pr); window.__app.nav.go('project', { id }); }, pid); await p.waitForTimeout(500);
+  await click('start-flash'); await p.waitForTimeout(400); await click('fl-typefirst'); await p.locator('.sheet [data-value=none]').click(); await click('fl-start'); await p.waitForTimeout(300);
+  ok(await count('fl-typed') === 1, 'open-ended card offers a typing box'); await p.fill(T('fl-typed'), 'my guess'); await click('fl-reveal'); ok((await text('fl-mine')).includes('my guess') && await count('fl-answer') === 1, 'typed answer shown next to the saved one');
+  await p.evaluate(() => window.__app.nav.back()); await p.waitForTimeout(300);
+
   section('organise: duplicate, rename, move, folders, copy independence');
   await p.evaluate(() => window.__app.nav.go('home', {}, { root: true })); await p.waitForTimeout(300);
   await click('fab'); await click('add-folder'); await p.fill(T('prompt-input'), 'Term 1'); await click('prompt-ok'); await p.waitForTimeout(300);

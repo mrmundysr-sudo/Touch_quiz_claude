@@ -22,9 +22,10 @@ export function flashScreen(params, ctx, nav) {
       const scope = scopeControl(project, settings); scope.addEventListener('click', upd);
       upd();
       return h('div', { class: 'sheet-col' }, h('h2', { class: 'sheet-title' }, 'Flashcards'), h('label', { class: 'lbl' }, 'Cards'), scope, info,
+        toggleRow('Type my answer first', 'Open-ended cards get a box to type in before you reveal the saved answer', settings.typeFirst, (v) => { settings.typeFirst = v; }, 'fl-typefirst'),
         toggleRow('Shuffle', 'Cards you marked Review again come up more often', settings.shuffle, (v) => { settings.shuffle = v; }, 'fl-shuffle'),
         h('label', { class: 'lbl' }, 'Timer (optional)'), timerControl(settings.timer, { labels: { total: 'Whole session', each: 'Per card' } }),
-        h('div', { style: 'flex:1' }), h('div', { class: 'row' }, bigButton('Cancel', () => { close(); }, { primary: false }), bigButton('Start', () => { const pool = poolFor(project, settings.scope); if (!pool.length) { say('There are no questions to study. Include some first.'); return; } prefs.flashSettings = { shuffle: settings.shuffle, timer: settings.timer }; s = new FlashSession(pool, { shuffle: settings.shuffle }); close(); begin(); }, { testid: 'fl-start' })));
+        h('div', { style: 'flex:1' }), h('div', { class: 'row' }, bigButton('Cancel', () => { close(); }, { primary: false }), bigButton('Start', () => { const pool = poolFor(project, settings.scope); if (!pool.length) { say('There are no questions to study. Include some first.'); return; } prefs.flashSettings = { shuffle: settings.shuffle, typeFirst: settings.typeFirst, timer: settings.timer }; s = new FlashSession(pool, { shuffle: settings.shuffle }); close(); begin(); }, { testid: 'fl-start' })));
     } });
   }
   function begin() {
@@ -49,11 +50,13 @@ export function flashScreen(params, ctx, nav) {
       q.choices.map((c, i) => { const on = picks.has(c.id); const cls = revealed ? (c.correct ? 'right' : on ? 'wrong' : '') : on ? 'picked' : '';
         return h('button', { type: 'button', class: `choice ${fmt === 'multi' ? 'multi' : ''} ${cls}`, role: fmt === 'multi' ? 'checkbox' : 'radio', 'aria-checked': String(on), 'data-testid': 'fl-choice', disabled: revealed, onclick: () => { s.pick(q, c.id, fmt === 'multi'); show(); } },
           h('span', { class: 'mark' }, revealed ? (c.correct ? '✓' : on ? '✗' : String.fromCharCode(65 + i)) : (on ? '✓' : String.fromCharCode(65 + i))), h('span', null, c.text)); }));
-    const card = h('div', { class: 'flash', 'data-testid': 'fl-card', onclick: (e) => { if (!revealed && !e.target.closest('.choice')) reveal(); } },
-      h('div', { class: 'q', 'data-testid': 'fl-q' }, q.text), choices,
+    const typedBox = fmt === 'open' && settings.typeFirst && !revealed ? (() => { const t = h('textarea', { class: 'field', 'data-testid': 'fl-typed', 'aria-label': 'Your answer', placeholder: 'Type your answer (optional)', style: 'min-height:96px' }); t.value = s.typed.get(q.id) || ''; t.oninput = () => s.typed.set(q.id, t.value); return t; })() : null;
+    const mine = fmt === 'open' && revealed && (s.typed.get(q.id) || '').trim() ? h('div', { class: 'notes-box', 'data-testid': 'fl-mine', style: 'background:var(--surface-var);border-color:var(--outline)' }, h('div', { class: 'lbl2' }, 'Your answer'), s.typed.get(q.id)) : null;
+    const card = h('div', { class: 'flash', 'data-testid': 'fl-card', onclick: (e) => { if (!revealed && !e.target.closest('.choice,textarea')) reveal(); } },
+      h('div', { class: 'q', 'data-testid': 'fl-q' }, q.text), choices, typedBox, mine,
       revealed ? h('div', { class: 'answer-box', 'data-testid': 'fl-answer' }, h('div', { class: 'lbl2' }, fmt === 'open' ? 'Answer' : correctChoices(q).length > 1 ? 'Correct answers' : 'Correct answer'), h('div', { class: 'a' }, answerText(q))) : null,
       revealed && q.explanation ? h('div', { class: 'notes-box', 'data-testid': 'fl-notes' }, h('div', { class: 'lbl2' }, 'Explanation / Notes'), q.explanation) : null,
-      !revealed ? h('div', { class: 'reveal-hint' }, 'Tap the card to reveal the answer') : rated ? h('div', { class: 'reveal-hint' }, rated === 'got' ? 'Marked “Got it”' : 'Marked “Review again”') : null);
+      !revealed ? h('div', { class: 'reveal-hint' }, typedBox ? 'Type an answer if you like, then tap Show answer' : 'Tap the card to reveal the answer') : rated ? h('div', { class: 'reveal-hint' }, rated === 'got' ? 'Marked “Got it”' : 'Marked “Review again”') : null);
     mount(stage, card);
     mount(bottom, revealed ? h('div', { class: 'row' }, bigButton('Review again', () => rate('review'), { primary: false, testid: 'fl-review' }), bigButton('Got it', () => rate('got'), { testid: 'fl-got' })) : bigButton('Show answer', reveal, { testid: 'fl-reveal' }),
       h('div', { class: 'row' }, bigButton('Previous', () => { s.prev(); show(); }, { primary: false, testid: 'fl-prev' }), bigButton('Next', () => { s.next(); show(); }, { primary: false, testid: 'fl-next' })));
