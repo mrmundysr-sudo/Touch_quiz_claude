@@ -21,6 +21,9 @@ const NOTES_PREFIX = /^\s*(?:explanations?|rationale|notes?|reason|why)\b\s*[:.\
 const LETTERS_ONLY = /^\(?[A-Ha-h]\)?(?:\s*(?:,|&|\band\b|;|\/|\+)\s*\(?[A-Ha-h]\)?)*\.?$/i;
 
 const isLetters = (t) => LETTERS_ONLY.test(String(t).trim());
+function lev(a, b) { const m = a.length, n = b.length; let prev = Array.from({ length: n + 1 }, (_, j) => j); for (let i = 1; i <= m; i++) { const cur = [i]; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; } return prev[n]; }
+/** The answer key is a second reading of the correct choice: when the two differ only slightly, the key's spelling replaces the choice's (fixes reader typos). */
+function reconcile(choice, keyText) { const a = normalize(choice.text), b = normalize(keyText); if (a && b && a !== b && lev(a, b) <= Math.max(1, Math.floor(b.length * 0.25))) choice.text = keyText.trim(); }
 const KEYLETTER = /^\(?([A-Ha-h])\)?\s*(?:[–—]|-|[.):])\s*(\S.*)$/;
 export const lettersOf = (t) => (String(t).replace(/\band\b/gi, ',').match(/[A-Ha-h]/g) || []).map((l) => l.toUpperCase());
 
@@ -213,7 +216,7 @@ function applyKeyText(item, text) {
     const { letter, rest } = stripChoice(t);
     if (letter) { const c = item.choices.find((x) => x.letter === letter); if (c) { c.correct = true; return; } }
     const km = KEYLETTER.exec(t);   // "B – Sacramento": the letter says which choice; the words only confirm it
-    if (km) { const c = item.choices.find((x) => x.letter === km[1].toUpperCase()); if (c) { c.correct = true; return; } const byText = item.choices.find((x) => normalize(x.text) === normalize(km[2])); if (byText) { byText.correct = true; return; } }
+    if (km) { const c = item.choices.find((x) => x.letter === km[1].toUpperCase()); if (c) { c.correct = true; reconcile(c, km[2]); return; } const byText = item.choices.find((x) => normalize(x.text) === normalize(km[2])); if (byText) { byText.correct = true; return; } }
     const hit = item.choices.find((c) => normalize(c.text) === normalize(rest || t)); if (hit) { hit.correct = true; return; }
     item.flags.push('The answer could not be matched to a choice.'); item.answerParts.push(t); return;
   }

@@ -50,3 +50,9 @@ test('inline choices and bullets', () => {
   assert.deepEqual(dropBullets([{ text: 'o' }, { text: 'A.' }, { text: 'Houston' }]).map((w) => w.text), ['A.', 'Houston']);
   assert.equal(dropBullets([{ text: 'o' }, { text: 'clock' }]).length, 2);
 });
+
+test('the answer key corrects a reader typo in the correct choice', () => {
+  const pages = build(); const w = pages[0].lines.flatMap((l) => l.words).find((x) => x.text === 'Sacramento'); w.text = 'Sacrmaento';
+  const { items } = workup(pages, suggestCats(pages));
+  assert.deepEqual(items[0].choices.filter((c) => c.correct).map((c) => c.text), ['Sacramento']);
+});
