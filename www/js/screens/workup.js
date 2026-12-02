@@ -158,7 +158,7 @@ export function workupScreen(params, ctx, nav) {
   }
   function frame() { raf = 0; if (!drag) return; if (drag.kind !== 'box' && drag.axis !== 'h') return; const pv = previewOf(drag); paint(pv ? resolve([...actions, pv], { initial, active: 'question', lineOf }) : res); drawTrail(); }
   function drawTrail() {
-    const dpr = window.devicePixelRatio || 1; const hr = root.getBoundingClientRect(); if (trail.width !== Math.round(hr.width * dpr)) { trail.width = Math.round(hr.width * dpr); trail.height = Math.round(hr.height * dpr); }
+    const dpr = window.devicePixelRatio || 1; const hr = root.getBoundingClientRect(); if (trail.width !== Math.round(hr.width * dpr)) { trail.width = Math.round(hr.width * dpr); trail.height = Math.round(hr.height * dpr); trail.style.width = `${hr.width}px`; trail.style.height = `${hr.height}px`; }
     const g = trail.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, hr.width, hr.height); if (!drag) return;
     const d = docEl.getBoundingClientRect(); const ox = d.left - hr.left, oy = d.top - hr.top; const css = getComputedStyle(root); const prim = css.getPropertyValue('--primary').trim() || '#1F4D3A';
     if (drag.kind === 'box') { const r = boxRect(drag); g.fillStyle = 'rgba(80,160,255,.18)'; g.strokeStyle = prim; g.lineWidth = 2.5; g.setLineDash([8, 6]); g.fillRect(r.x + ox, r.y + oy, r.w, r.h); g.strokeRect(r.x + ox, r.y + oy, r.w, r.h); return; }
